@@ -1,0 +1,21 @@
+{
+  "name": "Ajan Stüdyosu",
+  "short_name": "Ajanlar",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#12131c",
+  "theme_color": "#12131c",
+  "icons": [
+    {
+      "src": "simge-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "simge-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

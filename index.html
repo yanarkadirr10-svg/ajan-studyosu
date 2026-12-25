@@ -1,0 +1,1069 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ajan Stüdyosu</title>
+<meta name="claude:search" content="3D ofiste çalışan yapay zeka ajan ekibi. Bir ofis seçip isteğini yazarsın; lider işi böler, ekip yapar, sen onaylarsın. Oyun, sosyal medya, ders, dükkân ve yazılım ofisleri vardır.">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; background: #12131c; color: #e9e9f2; font: 14px/1.4 "Segoe UI", system-ui, sans-serif; overflow: hidden; }
+  #sahne { flex: 1; position: relative; min-width: 0; overflow: hidden; }
+  canvas { display: block; }
+  #etiketler { position: absolute; inset: 0; pointer-events: none; }
+  .etiket, .balon { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; }
+  .etiket { background: #0d0e16d9; border-radius: 20px; padding: 2px 9px; font-size: 11px; }
+  .etiket.eleman:not(.calisiyor):not(.bekliyor) { display: none; }
+  .etiket i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #666a80; margin-right: 5px; }
+  .etiket.calisiyor i { background: #4ade80; }
+  .etiket.bekliyor i { background: #fbbf24; }
+  .balon { background: #fff; color: #1b1c28; border-radius: 10px; padding: 7px 10px; width: 190px; white-space: normal; font-size: 12px; box-shadow: 0 6px 18px #0007; z-index: 2; }
+  .balon b { display: block; font-size: 10px; text-transform: uppercase; color: #6d5ae6; }
+  #ust { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button, select, input { font: inherit; color: inherit; background: #262838; border: 1px solid #3a3d55; border-radius: 8px; padding: 6px 12px; }
+  button { cursor: pointer; }
+  button:hover { border-color: #8b7cff; }
+  button.ana { background: #6d5ae6; border-color: #6d5ae6; }
+  button.onay { background: #4ade80; border-color: #4ade80; color: #0b2a17; font-weight: 600; }
+  aside { width: 340px; display: flex; flex-direction: column; border-left: 1px solid #2a2c40; background: #181a26; min-height: 0; }
+  section { padding: 12px 14px; border-bottom: 1px solid #2a2c40; }
+  h2 { margin: 0 0 8px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8b8fad; }
+  #adimlar { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 8px; }
+  #adimlar li { color: #6f7390; }
+  #adimlar li::before { content: "○ "; }
+  #adimlar li.simdi { color: #fff; }
+  #adimlar li.simdi::before { content: "● "; color: #fbbf24; }
+  #adimlar li.bitti { color: #b9bcd4; }
+  #adimlar li.bitti::before { content: "✓ "; color: #4ade80; }
+  label { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  label input { width: 70px; }
+  #onay { display: none; background: #2b2440; }
+  #onay p { margin: 4px 0 10px; }
+  #onay .dugmeler { display: flex; gap: 8px; }
+  #onay .dugmeler button { flex: 1; }
+  #not { width: 100%; margin-bottom: 8px; }
+  #kayitKutu { flex: 1; overflow-y: auto; min-height: 80px; }
+  #kayit div { margin-bottom: 8px; }
+  #kayit b { color: #a99cff; }
+  .kucuk { color: #8b8fad; font-size: 12px; margin: 6px 0 0; }
+  #istekKutu { display: none; }
+  #istek, #oyun { width: 100%; resize: vertical; font: inherit; color: inherit; background: #262838; border: 1px solid #3a3d55; border-radius: 8px; padding: 8px; }
+  #ciktilar { max-height: 30vh; overflow-y: auto; flex-shrink: 0; }
+  #ciktilar:not(:has(details)) { display: none; }
+  #ciktilar pre { white-space: pre-wrap; word-break: break-word; font-size: 12px; background: #10111a; border-radius: 8px; padding: 8px; }
+  summary { cursor: pointer; }
+  #ciktilar .dugmeler { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+  #hafizaSil { display: none; margin-top: 8px; font-size: 12px; }
+  @media (max-width: 800px) {
+    body { flex-direction: column; height: auto; min-height: 100vh; overflow-y: auto; }
+    #sahne { flex: none; height: 44vh; position: sticky; top: 0; z-index: 3; background: #12131c; }
+    aside { width: 100%; flex: none; border-left: 0; overflow: visible; }
+    #ust { top: 6px; left: 6px; right: 6px; gap: 4px; }
+    #ust select { flex: 1 1 45%; min-width: 0; }
+    button, select, input, textarea, #istek, #oyun { font-size: 16px; }
+    .etiket { font-size: 9px; padding: 1px 5px; }
+    .etiket.uye:not(.calisiyor):not(.bekliyor) { display: none; }
+    .balon { width: 150px; font-size: 11px; }
+    #onay { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; max-height: 50vh; overflow-y: auto; border-top: 2px solid #6d5ae6; }
+    #kayitKutu { flex: none; overflow: visible; padding-bottom: 180px; }
+    #ciktilar { max-height: none; }
+  }
+</style>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Ajanlar">
+<meta name="theme-color" content="#12131c">
+<link rel="apple-touch-icon" href="simge-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script>
+/* claude.ai'deki sayfa yerine: ajanlar telefondan doğrudan Gemini'ye sorar */
+(() => {
+  const MODEL = 'gemini-flash-latest';
+  const oku = () => { try { return localStorage.getItem('gemini_anahtar') || ''; } catch { return ''; } };
+  const bekle = ms => new Promise(r => setTimeout(r, ms));
+  async function json(istem) {
+    const anahtar = oku();
+    if (!anahtar) throw { code: 'anahtar_yok' };
+    for (let deneme = 0; ; deneme++) {
+      const y = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': anahtar },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: istem }] }],
+          generationConfig: { responseMimeType: 'application/json' } }),
+      });
+      if (y.status === 503 && deneme < 2) { await bekle(5000 * (deneme + 1)); continue; }
+      if (!y.ok) throw { code: y.status === 429 ? 'rate_limited' : [400, 401, 403].includes(y.status) ? 'anahtar_hatali' : 'gemini' };
+      const v = await y.json();
+      const metin = (v.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+      return JSON.parse(metin);
+    }
+  }
+  /* dosya: iPhone'da paylaşım menüsü, yoksa normal indirme */
+  async function save({ filename, data }) {
+    const dosya = new File([data], filename, { type: 'text/plain' });
+    if (navigator.canShare?.({ files: [dosya] })) return navigator.share({ files: [dosya] });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(dosya);
+    a.download = filename;
+    a.click();
+  }
+  window.claude = { use: async ad => ad === 'sample' ? { json } : { save } };
+  window.addEventListener('DOMContentLoaded', () => {
+    const giris = document.getElementById('anahtar');
+    const bilgi = document.getElementById('anahtarBilgi');
+    const goster = () => bilgi.textContent = oku() ? '✓ Anahtar bu telefonda kayıtlı.' : 'Anahtar yok. Yapıştırıp Kaydet’e bas.';
+    document.getElementById('anahtarKaydet').onclick = () => {
+      try { giris.value.trim() ? localStorage.setItem('gemini_anahtar', giris.value.trim()) : localStorage.removeItem('gemini_anahtar'); } catch {}
+      giris.value = '';
+      goster();
+    };
+    goster();
+  });
+})();
+</script>
+<style>
+  #anahtarKutu input { width: 100%; margin: 0 0 8px; }
+  #onay { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  aside { padding-bottom: env(safe-area-inset-bottom); }
+</style>
+</head>
+<body>
+<div id="sahne">
+  <div id="etiketler"></div>
+  <div id="ust">
+    <select id="ofis" aria-label="Ofis"></select>
+    <select id="is" aria-label="Yapılacak iş"></select>
+    <button id="baslat" class="ana">Başlat</button>
+    <button id="duraklat">Duraklat</button>
+    <button id="hiz">Hız 1x</button>
+  </div>
+</div>
+<aside>
+  <section id="anahtarKutu">
+    <h2>Gemini anahtarın</h2>
+    <input id="anahtar" type="password" autocomplete="off" placeholder="Anahtarı buraya yapıştır">
+    <button id="anahtarKaydet">Kaydet</button>
+    <p class="kucuk" id="anahtarBilgi"></p>
+  </section>
+  <section id="istekKutu">
+    <h2 id="baglamBaslik">Hangi oyun?</h2>
+    <textarea id="oyun" rows="2" maxlength="2000" placeholder="Oyunun adı, türü, motoru. Örnek: Uzayda madencilik oyunu, 2D, Godot."></textarea>
+    <h2 id="istekBaslik" style="margin-top:10px">Yapımcıya ne diyorsun?</h2>
+    <textarea id="istek" rows="3" maxlength="1000" placeholder="Örnek: Yemekhaneden gece gizlice tost yapma görevi ekleyin."></textarea>
+    <p class="kucuk" id="modelBilgi"></p>
+    <button id="hafizaSil">Şirket hafızasını temizle</button>
+  </section>
+  <section>
+    <h2>Üretim hattı</h2>
+    <ul id="adimlar"></ul>
+  </section>
+  <section>
+    <h2>Yetki sınırı</h2>
+    <label><span id="sinirYazi">Ekip onaysız en çok kaç günlük iş alabilir?</span> <input id="sinir" type="number" min="1" max="30" value="5"></label>
+  </section>
+  <section id="onay" aria-live="polite">
+    <h2>Senin kararın</h2>
+    <p id="soru"></p>
+    <input id="not" placeholder="Düzeltme notun (isteğe bağlı)">
+    <div class="dugmeler">
+      <button id="evet" class="onay">Onayla</button>
+      <button id="hayir">Düzelt</button>
+    </div>
+  </section>
+  <section id="ciktilar">
+    <h2>Ekibin çıktıları</h2>
+    <div class="dugmeler"><button id="kopyala">📋 Hepsini kopyala</button></div>
+    <button id="indir" style="display:none">⬇ Hepsini indir</button>
+  </section>
+  <section id="kayitKutu">
+    <h2>Ofis konuşmaları</h2>
+    <div id="kayit"></div>
+    <p class="kucuk" id="kaynakNotu"></p>
+  </section>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+if (!window.THREE) {
+  $('etiketler').innerHTML = '<p style="padding:80px 20px">3D kütüphanesi yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.</p>';
+  throw new Error('three.js yüklenemedi');
+}
+
+/* ---------- sahne ---------- */
+const sahne = $('sahne');
+const cizici = new THREE.WebGLRenderer({ antialias: true });
+cizici.setPixelRatio(Math.min(devicePixelRatio, 2));
+cizici.shadowMap.enabled = true;
+sahne.prepend(cizici.domElement);
+const dunya = new THREE.Scene();
+dunya.background = new THREE.Color(0x12131c);
+const kamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+kamera.position.set(18, 19, 22);
+kamera.lookAt(0, 0, 0);
+dunya.add(new THREE.HemisphereLight(0xdfe4ff, 0x3b3550, 0.75));
+const gunes = new THREE.DirectionalLight(0xfff1dc, 0.65);
+gunes.position.set(8, 16, 6);
+gunes.castShadow = true;
+gunes.shadow.mapSize.set(2048, 2048);
+Object.assign(gunes.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30 });
+dunya.add(gunes);
+
+const ofisGrubu = new THREE.Group(), sirketGrubu = new THREE.Group();
+dunya.add(ofisGrubu, sirketGrubu);
+let kok = ofisGrubu;   // yeni parçalar buraya eklenir
+const malzeme = renk => new THREE.MeshLambertMaterial({ color: renk });
+function ekle(geo, renk, x, y, z, ana = kok) {
+  const m = new THREE.Mesh(geo, malzeme(renk));
+  m.position.set(x, y, z);
+  m.castShadow = m.receiveShadow = true;
+  ana.add(m);
+  return m;
+}
+const kutu = (w, h, d, renk, x, y, z, ana) => ekle(new THREE.BoxGeometry(w, h, d), renk, x, y, z, ana);
+const silindir = (r1, r2, h, renk, x, y, z, ana) => ekle(new THREE.CylinderGeometry(r1, r2, h, 16), renk, x, y, z, ana);
+const kure = (r, renk, x, y, z, ana) => ekle(new THREE.SphereGeometry(r, 18, 14), renk, x, y, z, ana);
+
+/* zemin, duvarlar, süs */
+const DEKOR = [ // zemin, yol, arka duvar, yan duvar
+  kutu(20, .4, 13, 0x4a4566, 0, -.2, 0), kutu(20, .05, 2.2, 0x5b5680, 0, .02, 0),
+  kutu(20, 3, .3, 0x2f2c48, 0, 1.5, -6.6), kutu(.3, 3, 13.5, 0x35314f, -10.1, 1.5, 0),
+];
+const TABLOLAR = [-6, -2, 2, 6].map(x => {
+  kutu(2, 1.3, .08, 0x16141f, x, 1.9, -6.4);
+  return kutu(1.7, 1.05, .1, 0xffffff, x, 1.9, -6.38);
+});
+function bitki(x, z) {
+  silindir(.3, .22, .5, 0xc9765a, x, .25, z);
+  kure(.42, 0x4f9d69, x, .85, z);
+  kure(.3, 0x62b57d, x + .2, 1.2, z);
+}
+bitki(-9.3, -5.8); bitki(9.3, -5.8); bitki(-9.3, 5.8);
+/* atari makinesi */
+kutu(1, 2, .9, 0x6d5ae6, -9.3, 1, 0);
+kutu(.1, .6, .7, 0x8ff5ff, -8.76, 1.45, 0);
+kutu(.3, .12, .7, 0x23202f, -8.7, .95, 0);
+
+/* ---------- ajanlar ---------- */
+const AJANLAR = {
+  yapimci: { ad: 'Yapımcı', renk: 0xf4b740, x: -6.6, yon: -1 },
+  tasarim: { ad: 'Oyun Tasarımcısı', renk: 0xff6b8b, x: -2.9, yon: -1 },
+  sanat:   { ad: 'Sanatçı', renk: 0x47c9d8, x: 0.8, yon: -1 },
+  seviye:  { ad: 'Seviye Tasarımcısı', renk: 0x7ed957, x: -6.6, yon: 1 },
+  kod:     { ad: 'Programcı', renk: 0x8b7cff, x: -2.9, yon: 1 },
+  test:    { ad: 'Testçi', renk: 0xff8a4c, x: 0.8, yon: 1 },
+  ek1:     { ad: 'Hikâye Yazarı', renk: 0xd16ba5, x: 4.5, yon: -1 },
+  ek2:     { ad: 'Ses Tasarımcısı', renk: 0x4fd1a5, x: 4.5, yon: 1 },
+};
+
+function insan(renk) {
+  const g = new THREE.Group();
+  silindir(.26, .36, .75, renk, 0, .72, 0, g);
+  kure(.3, 0xf1c5a3, 0, 1.38, 0, g);
+  kure(.31, 0x3a2b2b, 0, 1.47, -.06, g).scale.set(1, .75, 1);
+  kure(.04, 0x1b1c28, -.1, 1.4, .28, g);
+  kure(.04, 0x1b1c28, .1, 1.4, .28, g);
+  kutu(.16, .4, .16, 0x2b2d42, -.14, .2, 0, g);
+  kutu(.16, .4, .16, 0x2b2d42, .14, .2, 0, g);
+  kok.add(g);
+  return g;
+}
+
+const ofisEtiket = document.createElement('div'), sirketEtiket = document.createElement('div');
+$('etiketler').append(ofisEtiket, sirketEtiket);
+function etiket(yazi, kap = ofisEtiket) {
+  const e = document.createElement('div');
+  e.className = 'etiket';
+  e.append(document.createElement('i'), yazi);
+  kap.append(e);
+  return e;
+}
+
+for (const a of Object.values(AJANLAR)) {
+  const z = a.yon * 3.4;
+  kutu(3.4, .05, 2.8, 0x3d3960, a.x, .04, a.yon * 3.7);
+  kutu(2.3, .12, 1.1, 0xd9b48f, a.x, .85, z);
+  [-1, 1].forEach(s => kutu(.1, .8, .9, 0x6b5848, a.x + s * 1.05, .42, z));
+  kutu(.9, .55, .07, 0x1b1c28, a.x, 1.25, z - a.yon * .2);
+  a.ekran = kutu(.8, .45, .02, 0x333652, a.x, 1.25, z - a.yon * .2 + a.yon * .045);
+  kutu(.6, .04, .22, 0x2b2d42, a.x, .93, z + a.yon * .2);
+  silindir(.09, .09, .18, a.renk, a.x + .8, 1, z);
+  kutu(.6, .1, .6, 0x25263a, a.x, .4, a.yon * 4.5);
+  kutu(.6, .7, .1, 0x25263a, a.x, .8, a.yon * 4.85);
+  a.koltuk = new THREE.Vector3(a.x, 0, a.yon * 4.4);
+  a.govde = insan(a.renk);
+  a.govde.position.copy(a.koltuk);
+  a.govde.rotation.y = a.yon < 0 ? 0 : Math.PI;
+  a.etiket = etiket(a.ad);
+  a.etiketYazi = a.etiket.lastChild;
+  if (a !== AJANLAR.yapimci) a.etiket.classList.add('uye');
+}
+
+/* patron masası (kullanıcı) */
+kutu(1.2, .12, 2.2, 0xa9785a, 8, .85, 0);
+kutu(.9, .8, 1.8, 0x6b5848, 8, .4, 0);
+kutu(.7, 1.2, .9, 0x6d5ae6, 9.2, .6, 0);
+const patronEtiket = etiket('Sen · son onay');
+
+/* ---------- zaman ---------- */
+let hiz = 1, durdu = false, tur = 0, onceki = performance.now();
+const isler = new Set();          // her karede ilerleyen işler
+const IPTAL = Symbol('iptal');    // yeni tur başlayınca eski senaryo durur
+
+function sure(saniye, adim) {
+  const benim = tur;
+  return new Promise((tamam, ret) => {
+    let t = 0;
+    const is = dt => {
+      if (benim !== tur) { isler.delete(is); return ret(IPTAL); }
+      t += dt;
+      adim && adim(Math.min(t / saniye, 1), dt);
+      if (t >= saniye) { isler.delete(is); tamam(); }
+    };
+    isler.add(is);
+  });
+}
+
+async function yuru(a, noktalar) {
+  for (const hedef of noktalar) {
+    const bas = a.govde.position.clone();
+    const fark = hedef.clone().sub(bas);
+    const uzunluk = fark.length();
+    if (uzunluk < .01) continue;
+    a.govde.rotation.y = Math.atan2(fark.x, fark.z);
+    await sure(uzunluk / 5, p => {
+      a.govde.position.lerpVectors(bas, hedef, p);
+      a.govde.position.y = Math.abs(Math.sin(p * uzunluk * 4)) * .09;
+    });
+    a.govde.position.y = 0;
+  }
+}
+const V = (x, z) => new THREE.Vector3(x, 0, z);
+const yolGit = (a, x, z) => [V(a.x + 1.6, a.yon * 4.4), V(a.x + 1.6, 0), V(x, 0), V(x, z)];
+const yolDon = a => [V(a.govde.position.x, 0), V(a.x + 1.6, 0), V(a.x + 1.6, a.yon * 4.4), a.koltuk];
+async function yerineDon(a) {
+  await yuru(a, yolDon(a));
+  a.govde.rotation.y = a.yon < 0 ? 0 : Math.PI;
+}
+
+/* ---------- konuşma ve çalışma ---------- */
+function durum(a, d) {
+  a.etiket.classList.remove('calisiyor', 'bekliyor');
+  if (d) a.etiket.classList.add(d);
+  a.ekran.material.color.setHex(d === 'calisiyor' ? 0x8ff5ff : d === 'bekliyor' ? 0xfbbf24 : 0x333652);
+}
+function kaydet(kim, metin) {
+  const d = document.createElement('div');
+  const b = document.createElement('b');
+  b.textContent = kim + ': ';
+  d.append(b, metin);
+  $('kayit').append(d);
+  $('kayitKutu').scrollTop = $('kayitKutu').scrollHeight;
+}
+let balon = null;
+async function soyle(a, kime, metin) {
+  balon?.el.remove();
+  const el = document.createElement('div');
+  el.className = 'balon';
+  const b = document.createElement('b');
+  b.textContent = '→ ' + kime;
+  el.append(b, metin);
+  $('etiketler').append(el);
+  balon = { el, a };
+  kaydet(a.ad + ' → ' + kime, metin);
+  await sure(1.6 + metin.length * .035);
+  el.remove();
+  balon = null;
+}
+async function calis(a, saniye = 2.2) {
+  durum(a, 'calisiyor');
+  await sure(saniye);
+  durum(a, '');
+}
+/* bir ajan diğerinin masasına gidip bir şey söyler */
+async function ziyaret(kim, kime, metin) {
+  await yuru(kim, yolGit(kim, kime.x, kime.yon * 2.4));
+  kim.govde.rotation.y = kime.yon < 0 ? Math.PI : 0;
+  await soyle(kim, kime.ad, metin);
+  await yerineDon(kim);
+}
+
+/* ---------- senin onayın ---------- */
+function sor(soru) {
+  const benim = tur;
+  $('soru').textContent = soru;
+  $('not').value = '';
+  $('onay').style.display = 'block';
+  $('onay').scrollIntoView({ block: 'nearest' });
+  return new Promise((tamam, ret) => {
+    const bitir = evet => {
+      if (benim !== tur) return ret(IPTAL);
+      $('onay').style.display = 'none';
+      const not = $('not').value.trim();
+      kaydet('Sen', (evet ? 'Onaylıyorum.' : 'Düzeltin.') + (not ? ' ' + not : ''));
+      tamam({ evet, not });
+    };
+    $('evet').onclick = () => bitir(true);
+    $('hayir').onclick = () => bitir(false);
+  });
+}
+async function patronaSor(soru) {
+  const y = AJANLAR.yapimci;
+  await yuru(y, yolGit(y, 6.9, 0));
+  y.govde.rotation.y = Math.PI / 2;
+  durum(y, 'bekliyor');
+  await soyle(y, 'Sen', soru);
+  const cevap = await sor(soru);
+  durum(y, '');
+  await yerineDon(y);
+  return cevap;
+}
+
+/* ---------- senaryolar ---------- */
+const ISLER = [
+  { ad: 'Çamaşırhane görevi', gun: 8, kucukGun: 4,
+    istek: 'Gece Nöbeti\'ne yeni bir çamaşırhane görevi ekliyoruz.',
+    tasarim: 'Kural hazır: 3 çarşaf topla, makineyi çalıştır. Makine ses çıkarır, nöbetçi gelir.',
+    kucult: 'Çarşaf toplamayı çıkardım. Sadece makineyi çalıştırıp saklanacaksın.',
+    sanat: 'Çamaşır makinesi, sepet ve ıslak zemin modellerini hazırladım.',
+    seviye: 'Odaya iki saklanma yeri koydum: dolap ve çarşaf yığını.',
+    hata: 'Makine çalışırken oyuncu çarşaf yığınının içinden geçiyor.',
+    duzeltme: 'Çarpışma kutusunu ekledim, yığının içinden artık geçilmiyor.' },
+  { ad: 'Yeni nöbetçi karakteri', gun: 9, kucukGun: 5,
+    istek: 'Üçüncü kata farklı davranan yeni bir nöbetçi istiyoruz.',
+    tasarim: 'Uykulu nöbetçi: yavaş yürür ama koşma sesini çok uzaktan duyar.',
+    kucult: 'Özel uyuklama sahnesini çıkardım. Sadece yürüyüş ve duyma farkı kalıyor.',
+    sanat: 'Hırkalı, terlikli nöbetçi çizimi ve yürüyüş animasyonu hazır.',
+    seviye: 'Devriye rotasını üçüncü kat koridoruna yerleştirdim.',
+    hata: 'Nöbetçi merdiven kapısında takılıp olduğu yerde dönüyor.',
+    duzeltme: 'Rota noktasını kapıdan uzaklaştırdım, takılma giderildi.' },
+  { ad: 'Kütüphane gece etkinliği', gun: 4, kucukGun: 3,
+    istek: 'Kısa bir gece etkinliği: kütüphaneden gizlice kitap alma.',
+    tasarim: 'Doğru rafı bul, kitabı al, görevliye yakalanmadan çık.',
+    kucult: 'Raf bulmacasını çıkardım. Kitabın yeri haritada işaretli olacak.',
+    sanat: 'Raflar, masa lambası ve kitap modelleri hazır.',
+    seviye: 'Raflarla dar koridorlar kurdum, tek çıkış kapısı var.',
+    hata: 'Kitap alındıktan sonra görev listesi güncellenmiyor.',
+    duzeltme: 'Görev sayacını bağladım, liste artık güncelleniyor.' },
+];
+
+const ADIMLAR = ['İstek', 'Tasarım', 'Kapsam', 'Sanat', 'Seviye', 'Kod', 'Test', 'Son onay'];
+function adim(n) {
+  [...$('adimlar').children].forEach((li, i) => li.className = i < n ? 'bitti' : i === n ? 'simdi' : '');
+}
+function adimlariKur(adlar) {
+  $('adimlar').replaceChildren(...adlar.map(ad => Object.assign(document.createElement('li'), { textContent: ad })));
+}
+adimlariKur(ADIMLAR);
+
+async function senaryo(s) {
+  const { yapimci, tasarim, sanat, seviye, kod, test } = AJANLAR;
+
+  adim(0);
+  await ziyaret(yapimci, tasarim, s.istek + ' Tasarımı çıkarır mısın?');
+
+  adim(1);
+  await calis(tasarim);
+  await soyle(tasarim, yapimci.ad, s.tasarim);
+
+  adim(2);
+  let gun = s.gun;
+  const sinir = Number($('sinir').value) || 5;
+  /* sınır ajanın sözüne bırakılmaz, kod kontrol eder */
+  if (gun > sinir) {
+    const c = await patronaSor(`Tahmin ${gun} gün, ekibin sınırı ${sinir} gün. Böyle yapalım mı? "Düzelt" dersen küçültürüz.`);
+    if (!c.evet) {
+      gun = s.kucukGun;
+      await ziyaret(yapimci, tasarim, 'Patron küçültmemizi istedi.' + (c.not ? ' Notu: ' + c.not : ''));
+      await calis(tasarim);
+      await soyle(tasarim, yapimci.ad, `${s.kucult} Yeni tahmin ${gun} gün.`);
+    }
+  } else {
+    await soyle(yapimci, 'Ekip', `Tahmin ${gun} gün, sınırımız ${sinir}. Onaya gerek yok, devam.`);
+  }
+
+  adim(3);
+  await ziyaret(tasarim, sanat, 'Kurallar netleşti. Görsellere başlayabilir misin?');
+  await calis(sanat);
+  await soyle(sanat, 'Ekip', s.sanat);
+
+  adim(4);
+  await ziyaret(sanat, seviye, 'Modeller klasörde. Sahneye yerleştirebilirsin.');
+  await calis(seviye);
+  await soyle(seviye, 'Ekip', s.seviye);
+
+  adim(5);
+  await ziyaret(seviye, kod, 'Sahne hazır. Görev mantığı sende.');
+  await calis(kod, 3);
+
+  adim(6);
+  await ziyaret(kod, test, 'İlk sürüm hazır, dener misin?');
+  await calis(test);
+  await ziyaret(test, kod, 'Geri gönderiyorum. Hata: ' + s.hata);
+  await calis(kod);
+  await ziyaret(kod, test, s.duzeltme);
+  await calis(test, 1.6);
+  await ziyaret(test, yapimci, 'Testten geçti.');
+
+  adim(7);
+  for (let deneme = 1; ; deneme++) {
+    const c = await patronaSor(`"${s.ad}" hazır (${gun} günlük iş${deneme > 1 ? ', ' + deneme + '. sürüm' : ''}). Oyuna ekleyelim mi?`);
+    if (c.evet) break;
+    const not = c.not || 'Biraz daha cilalayın.';
+    await ziyaret(yapimci, kod, 'Patronun notu: ' + not);
+    await calis(kod);
+    await ziyaret(kod, test, 'Nota göre güncelledim, tekrar dener misin?');
+    await calis(test, 1.6);
+    await ziyaret(test, yapimci, 'Yeni sürüm testten geçti.');
+  }
+  adim(8);
+  await soyle(yapimci, 'Ekip', `Onay geldi. "${s.ad}" oyuna eklendi!`);
+}
+
+/* ---------- ofisler (roller sunucu.py içindeki listeyle aynı sırada) ---------- */
+const YUVALAR = ['tasarim', 'sanat', 'seviye', 'kod', 'test', 'ek1', 'ek2'];   // yedi masa
+const OFISLER = {
+  sirket: { ad: '🏢 Tüm şirket (toplantılı)', lider: 'Şirket', baglam: 'Hangi şirket veya proje?', gun: 15,
+    uyeler: [], dekor: [0, 0, 0, 0], tablo: [0, 0, 0, 0],
+    ornekBaglam: 'Örnek: Yurt temalı bir gizlilik oyunu yapan küçük ekibiz.',
+    ornekIstek: 'Örnek: Oyuna çay görevi ekleyip tanıtımını yapalım.' },
+  oyun: { ad: '🎮 Oyun stüdyosu', lider: 'Yapımcı', baglam: 'Hangi oyun?', gun: 5,
+    uyeler: [['tasarim', 'Oyun Tasarımcısı'], ['sanat', 'Sanatçı'], ['seviye', 'Seviye Tasarımcısı'], ['kod', 'Programcı'], ['test', 'Testçi'], ['hikaye', 'Hikâye Yazarı'], ['ses', 'Ses Tasarımcısı']],
+    dekor: [0x4a4566, 0x5b5680, 0x2f2c48, 0x35314f], tablo: [0xff6b8b, 0x47c9d8, 0xffc857, 0x8b7cff],
+    ornekBaglam: 'Oyunun adı, türü, motoru. Örnek: Uzayda madencilik oyunu, 2D, Godot.',
+    ornekIstek: 'Örnek: Yemekhaneden gece gizlice tost yapma görevi ekleyin.' },
+  sosyal: { ad: '📱 Sosyal medya ajansı', lider: 'Ajans Müdürü', baglam: 'Hangi marka veya hesap?', gun: 5,
+    uyeler: [['fikir', 'Fikir Üreticisi'], ['senaryo', 'Senarist'], ['gorsel', 'Görsel Yönetmen'], ['metin', 'Metin Yazarı'], ['kontrol', 'Editör'], ['trend', 'Trend Araştırmacısı'], ['takvim', 'Yayın Planlayıcı']],
+    dekor: [0x5a3f5e, 0x74507a, 0x3b2a44, 0x432f4d], tablo: [0xff5fa2, 0xffb45f, 0x5fd4ff, 0xc77dff],
+    ornekBaglam: 'Örnek: Ev yapımı mum satan küçük bir Instagram hesabı.',
+    ornekIstek: 'Örnek: Bu hafta için 3 Reels hazırlayın.',
+    ornek: ['3 kısa video hazırlayalım.', 'Üç fikir ve kanca çıkar.', 'En iyisini senaryoya dök.', 'Kapak ve çekim tarifi yaz.', 'Açıklama ve etiketleri yaz.', 'Yayından önce kontrol et.', 'Hedef kitleyi araştır.', 'Paylaşım takvimi yap.'] },
+  ders: { ad: '📚 Ders çalışma ofisi', lider: 'Çalışma Koçu', baglam: 'Hangi ders, konu, sınıf?', gun: 7,
+    uyeler: [['anlatici', 'Anlatıcı'], ['ozet', 'Özetçi'], ['plan', 'Planlayıcı'], ['soru', 'Soru Hazırlayıcı'], ['kontrol', 'Kontrolcü'], ['cozum', 'Örnek Çözücü'], ['hata', 'Hata Avcısı']],
+    dekor: [0x3f5a52, 0x507267, 0x2a443c, 0x2f4d44], tablo: [0xf4e285, 0x8cd3a8, 0x9fc5ff, 0xf4a261],
+    ornekBaglam: 'Örnek: 11. sınıf fizik, kuvvet ve hareket.',
+    ornekIstek: 'Örnek: Sınava 5 gün kaldı, beni hazırlayın.',
+    ornek: ['Sınava hazırlanıyoruz.', 'Konuyu sade anlat.', 'Özet ve kartlar çıkar.', 'Gün gün program yap.', 'Deneme soruları hazırla.', 'Cevap anahtarını doğrula.', 'Örnek soru çöz.', 'Sık hataları yaz.'] },
+  dukkan: { ad: '🛍️ İnternet dükkânı', lider: 'Dükkân Müdürü', baglam: 'Hangi dükkân ve ürün?', gun: 5,
+    uyeler: [['arastirma', 'Ürün Araştırmacısı'], ['ilan', 'İlan Yazarı'], ['fiyat', 'Fiyat Uzmanı'], ['musteri', 'Müşteri Temsilcisi'], ['kontrol', 'Kontrolcü'], ['foto', 'Fotoğraf Yönetmeni'], ['reklam', 'Reklam Uzmanı']],
+    dekor: [0x5e4a38, 0x7a6048, 0x443326, 0x4d3a2b], tablo: [0xffc857, 0xef6f6c, 0x7ed957, 0x47c9d8],
+    ornekBaglam: 'Örnek: El örgüsü bebek patiği satıyorum, maliyeti 90 TL.',
+    ornekIstek: 'Örnek: Yeni ürünü satışa hazırlayın.',
+    ornek: ['Yeni ürünü satışa hazırlıyoruz.', 'Kimin alacağını çıkar.', 'İlan metnini yaz.', 'Kâr hesabını yap.', 'Hazır cevapları yaz.', 'Hepsini denetle.', 'Fotoğraf tarifi yaz.', 'Reklam planı yap.'] },
+  yazilim: { ad: '💻 Yazılım şirketi', lider: 'Proje Yöneticisi', baglam: 'Hangi proje?', gun: 5,
+    uyeler: [['analiz', 'Analist'], ['tasarim', 'Arayüz Tasarımcısı'], ['veri', 'Veri Mimarı'], ['kod', 'Programcı'], ['test', 'Testçi'], ['guvenlik', 'Güvenlik Uzmanı'], ['belge', 'Belge Yazarı']],
+    dekor: [0x354763, 0x45597a, 0x222f46, 0x283751], tablo: [0x5fd4ff, 0x7ed957, 0x8b7cff, 0xffffff],
+    ornekBaglam: 'Örnek: Yurt öğrencileri için çamaşır sırası uygulaması.',
+    ornekIstek: 'Örnek: İlk sürümün planını ve kod taslağını çıkarın.',
+    ornek: ['İlk sürümü planlıyoruz.', 'Gereksinimleri netleştir.', 'Ekranları tarif et.', 'Veri modelini kur.', 'Kod taslağını yaz.', 'Riskleri incele.', 'Güvenliği incele.', 'Kılavuzu yaz.'] },
+};
+let ofisKimlik = 'sirket';
+try { if (Object.hasOwn(OFISLER, localStorage.getItem('ofis'))) ofisKimlik = localStorage.getItem('ofis'); } catch {}
+const ofis = () => OFISLER[ofisKimlik];
+const uye = kimlik => AJANLAR[YUVALAR[ofis().uyeler.findIndex(u => u[0] === kimlik)]];
+const baglamAnahtari = () => ofisKimlik === 'oyun' ? 'oyun' : 'baglam_' + ofisKimlik;
+for (const [k, o] of Object.entries(OFISLER)) $('ofis').add(new Option(o.ad, k));
+$('ofis').value = ofisKimlik;
+
+/* oyun dışındaki ofislerin yapay zekasız örnek gösterimi */
+async function ornekGosterim(o) {
+  const lider = AJANLAR.yapimci;
+  adimlariKur(['İstek', ...o.uyeler.map(u => u[1]), 'Son onay']);
+  adim(0);
+  await soyle(lider, 'Ekip', o.ornek[0]);
+  for (const [i, [kimlik]] of o.uyeler.entries()) {
+    const a = uye(kimlik);
+    adim(i + 1);
+    await ziyaret(lider, a, o.ornek[i + 1]);
+    await calis(a);
+    await ziyaret(a, lider, 'Hazır.');
+  }
+  adim(o.uyeler.length + 1);
+  const c = await patronaSor('Örnek iş bitti. Onaylıyor musun?');
+  adim(o.uyeler.length + 2);
+  await soyle(lider, 'Ekip', c.evet ? 'Onay geldi, teşekkürler.' : 'Notunu aldım. Bu örnek gösterim, gerçek iş için "Kendi isteğim"i seç.');
+}
+
+/* ---------- gerçek ajanlar (sunucu.py üzerinden Claude) ---------- */
+let sonIs = [];
+try { sonIs = JSON.parse(localStorage.getItem('son_is')) || []; } catch {}
+function ciktiEkle(baslik, metin, eski) {
+  if (!eski) {
+    sonIs.push([baslik, metin]);
+    try { localStorage.setItem('son_is', JSON.stringify(sonIs)); } catch {}
+  }
+  const d = document.createElement('details');
+  const s = document.createElement('summary');
+  const p = document.createElement('pre');
+  s.textContent = baslik;
+  p.textContent = metin;
+  d.append(s, p);
+  $('ciktilar').append(d);
+}
+
+const ROLLER = {"ortak": "Sana verilen iş üzerinde çalışıyorsun. Patronun dosyalarını ve hesaplarını göremiyorsun, internete erişemiyorsun; emin olmadığın şeyi (fiyat, istatistik, güncel bilgi) uydurma, varsayım veya kontrol edilecek diye belirt. Türkçe yaz. 'mesaj' alanı ofiste yüksek sesle söyleyeceğin en çok 2 kısa cümledir.", "ofisler": {"oyun": {"yer": "küçük bir oyun stüdyosu", "lider": "Yapımcı", "baglam": "Oyun", "uyeler": {"tasarim": "Sen Oyun Tasarımcısısın. Kurallar, mekanikler, denge ve hikâye senin işin.", "sanat": "Sen Sanatçısın. Görsel ve ses üretmiyorsun; model, doku, animasyon ve ses tariflerini yazıyorsun.", "seviye": "Sen Seviye Tasarımcısısın. Harita, nesne yerleşimi ve akış planı senin işin.", "kod": "Sen Programcısın. Oyunun motoruna uygun kısa kod taslağı yazarsın.", "test": "Sen Testçisin. Kodu çalıştıramazsın; ekibin işini okuyup tutarsızlık, hata ve riskleri yazarsın.", "hikaye": "Sen Hikâye Yazarısın. Görev metinleri, diyaloglar ve karakterler senin işin.", "ses": "Sen Ses Tasarımcısısın. Ses üretmiyorsun; efekt, ortam sesi ve müzik tarifleri yazarsın."}}, "sosyal": {"yer": "küçük bir sosyal medya ajansı", "lider": "Ajans Müdürü", "baglam": "Marka veya hesap", "uyeler": {"fikir": "Sen Fikir Üreticisisin. İçerik fikirleri, kancalar ve paylaşım planı senin işin.", "senaryo": "Sen Senaristsin. Kısa video senaryolarını sahne sahne yazarsın.", "gorsel": "Sen Görsel Yönetmensin. Görsel üretmiyorsun; çekim, kompozisyon ve kapak tarifleri yazıyorsun.", "metin": "Sen Metin Yazarısın. Açıklama metinleri, başlıklar ve etiketler yazarsın.", "kontrol": "Sen Editörsün. Ekibin işini okuyup hata, abartılı iddia, telif ve marka riskini yazarsın.", "trend": "Sen Trend Araştırmacısısın. İnternete erişemezsin; hedef kitleyi ve kontrol edilmesi gereken akımları yazarsın.", "takvim": "Sen Yayın Planlayıcısısın. Paylaşım takvimi ve takip edilecek ölçütleri çıkarırsın."}}, "ders": {"yer": "bir ders çalışma ofisi", "lider": "Çalışma Koçu", "baglam": "Ders, konu ve sınıf", "uyeler": {"anlatici": "Sen Anlatıcısın. Konuyu örneklerle, sade dille anlatırsın.", "ozet": "Sen Özetçisin. Kısa özet, formül listesi ve ezber kartları çıkarırsın.", "plan": "Sen Planlayıcısın. Gün gün uygulanabilir çalışma programı yaparsın.", "soru": "Sen Soru Hazırlayıcısın. Kolaydan zora sorular ve ayrı bir cevap anahtarı hazırlarsın.", "kontrol": "Sen Kontrolcüsün. Anlatımı, soruları ve cevapları tek tek doğrulayıp yanlışları yazarsın.", "cozum": "Sen Örnek Çözücüsün. Örnek soruları adım adım çözersin.", "hata": "Sen Hata Avcısısın. Öğrencilerin sık yaptığı hataları ve nasıl kaçınılacağını yazarsın."}}, "dukkan": {"yer": "küçük bir internet dükkânı", "lider": "Dükkân Müdürü", "baglam": "Dükkân ve ürünler", "uyeler": {"arastirma": "Sen Ürün Araştırmacısısın. Hedef müşteriyi ve neyin kontrol edilmesi gerektiğini çıkarırsın.", "ilan": "Sen İlan Yazarısın. Ürün başlığı, açıklaması ve arama kelimeleri yazarsın.", "fiyat": "Sen Fiyat Uzmanısın. Verilen maliyetlerle kâr hesabını adım adım gösterirsin; rakam uydurmazsın.", "musteri": "Sen Müşteri Temsilcisisin. Sık sorulara ve şikâyetlere hazır cevap taslakları yazarsın.", "kontrol": "Sen Kontrolcüsün. Hesapları, yanıltıcı ifadeleri ve eksikleri denetlersin.", "foto": "Sen Fotoğraf Yönetmenisin. Görsel üretmiyorsun; ürün fotoğrafı çekim tarifleri yazarsın.", "reklam": "Sen Reklam Uzmanısın. Kampanya fikri, reklam metni ve küçük bütçeli deneme planı yazarsın."}}, "yazilim": {"yer": "küçük bir yazılım şirketi", "lider": "Proje Yöneticisi", "baglam": "Proje", "uyeler": {"analiz": "Sen Analistsin. Gereksinimleri ve kullanıcı akışlarını netleştirirsin.", "tasarim": "Sen Arayüz Tasarımcısısın. Ekranları ve yerleşimi yazıyla tarif edersin.", "veri": "Sen Veri Mimarısın. Veri modeli ve sistem yapısı senin işin.", "kod": "Sen Programcısın. Kısa, çalışır yapıda kod taslağı yazarsın.", "test": "Sen Testçisin. Kodu çalıştıramazsın; okuyup hata, güvenlik açığı ve riskleri yazarsın.", "guvenlik": "Sen Güvenlik Uzmanısın. Kişisel veri, yetki ve güvenlik önlemlerini yazarsın.", "belge": "Sen Belge Yazarısın. Kurulum ve kullanım kılavuzu yazarsın."}}, "sirket": {"yer": "beş departmanlı bir şirket", "lider": "Toplantı Başkanı", "baglam": "Şirket veya proje", "uyeler": {}, "departmanlar": ["oyun", "sosyal", "dukkan", "yazilim"], "ortak": "Hepiniz tek bir şirketin departmanlarısınız. Ortak hedefe çalış, diğer departmanların çıktısına dayan, onlarla çelişme, aynı işi tekrar etme ve gerektiğinde işi kime devrettiğini yaz. Şirketin geçmiş işleri verilmişse onlarla tutarlı kal."}}, "enCok": 7};
+let claudeSor = null;
+
+/* sunucu.py'deki görev tariflerinin aynısı */
+function istemHazirla(v) {
+  const o = ROLLER.ofisler[v.ofis], uyeler = o.uyeler, lider = o.lider;
+  const baglam = v.sirket ? ROLLER.ofisler.sirket.baglam : o.baglam, enCok = v.sirket ? 3 : ROLLER.enCok;
+  let soru = `${baglam}:\n${v.oyun.slice(0, 2000)}\n\nPatronun isteği:\n${v.istek.slice(0, 2000)}\n\nEkibin şimdiye kadarki işi:\n${v.gecmis.slice(-60000) || '(henüz yok)'}`;
+  let rol, bicim;
+  if (v.adim === 'toplanti') {
+    const d = ROLLER.ofisler.sirket.departmanlar.map(k => [k, ROLLER.ofisler[k]]);
+    rol = 'Şirket toplantısını yönetiyorsun. Departmanlar: ' + d.map(([k, x]) => k + ' = ' + x.yer + ' (' + Object.keys(x.uyeler).join(', ') + ')').join('; ') + '. Patronun isteği için yalnızca gereken departmanları seç, çalışacakları sıraya diz. Her biri için hedef o departmanın yapacağı iş, konusma müdürünün toplantıda söyleyeceği tek kısa cümledir. Patron notu varsa ona uy.';
+    bicim = '{"mesaj": "...", "departmanlar": [{"ofis": "' + d[0][0] + '", "hedef": "...", "konusma": "..."}]}  ("ofis" şunlardan biri: ' + d.map(x => x[0]).join(', ') + ')';
+  } else if (v.adim === 'plan') {
+    rol = `Sen ${lider} rolündesin. İsteği en çok ${enCok} göreve böl ve her birini doğru kişiye ver (${Object.entries(uyeler).map(([k, t]) => k + ': ' + t).join('; ')}). Yalnızca gereken kişileri kullan; herkese iş uydurma. Görevleri yapılacakları sıraya diz, sonrakiler öncekilerin çıktısını görür. Her göreve dürüst bir iş günü tahmini ver (en az 1). Patron notu varsa planı ona göre yap.`;
+    bicim = `{"mesaj": "...", "gorevler": [{"kim": "${Object.keys(uyeler)[0]}", "is": "...", "gun": 1}]}  ("kim" şunlardan biri: ${Object.keys(uyeler).join(', ')})`;
+  } else if (v.adim === 'gorev') {
+    rol = uyeler[v.kim] + " Sana verilen görevi yap. 'cikti' asıl işindir: kısa ve uygulanabilir, en çok 30 satır.";
+    soru += `\n\nSenin görevin:\n${v.gorev.slice(0, 1000)}`;
+    bicim = '{"mesaj": "...", "cikti": "..."}';
+  } else {
+    rol = `Sen ${lider} rolündesin. Ekibin işlerini tek bir teslim belgesinde topla: özet, yapılacaklar sırası, çelişkiler ve açık sorular. Ekibin yapmadığı bir şeyi yapılmış gibi yazma. 'cikti' belgedir.`;
+    bicim = '{"mesaj": "...", "cikti": "..."}';
+  }
+  if (v.sirket) rol = ROLLER.ofisler.sirket.ortak + '\n\n' + rol;
+  return `Yer: ${o.yer}. ${ROLLER.ortak}\n\n${rol}\n\n${soru}\n\nYalnızca şu biçimde JSON ile yanıt ver:\n${bicim}`;
+}
+
+const HATALAR = {
+  anahtar_yok: 'Önce Gemini anahtarını yazıp Kaydet’e bas.',
+  anahtar_hatali: 'Gemini anahtarı kabul edilmedi. Anahtarı kontrol et.',
+  not_granted: 'Claude kullanımına izin verilmedi. Sayfayı yenileyip izin ver.',
+  sampling_disabled: 'Bu hesapta sayfadan Claude kullanılamıyor.',
+  rate_limited: 'Gemini kullanım sınırına takıldı. Biraz bekleyip tekrar dene.',
+  session_expired: 'Oturumun süresi dolmuş. claude.ai adresine yeniden giriş yap.',
+  refused: 'Claude bu isteği yapmayı kabul etmedi. İsteği değiştirip dene.',
+  prompt_too_large: 'İş çok büyüdü. İsteği küçültüp dene.',
+};
+
+async function ajanaSor(a, govde) {
+  const benim = tur;
+  durum(a, 'calisiyor');
+  let veri;
+  try {
+    govde = { ofis: ofisKimlik, ...govde };
+    veri = await claudeSor.json(istemHazirla(govde), { cache: false, modelTier: 'default' });
+  } catch (h) {
+    if (benim !== tur) throw IPTAL;
+    throw new Error(HATALAR[h.code] || 'Ajan yanıt veremedi. Tekrar dene.');
+  }
+  if (benim !== tur) throw IPTAL;
+  if (govde.adim === 'toplanti') {
+    veri = { departmanlar: (Array.isArray(veri?.departmanlar) ? veri.departmanlar : []).filter(d => d && d.hedef)
+      .map(d => ({ ofis: String(d.ofis), hedef: String(d.hedef), konusma: String(d.konusma ?? 'Tamam.') })) };
+  } else if (govde.adim === 'plan') {
+    const uyeler = ROLLER.ofisler[govde.ofis].uyeler;
+    veri = { mesaj: String(veri?.mesaj ?? 'Plan hazır.'), gorevler: (Array.isArray(veri?.gorevler) ? veri.gorevler : [])
+      .filter(g => g && Object.hasOwn(uyeler, g.kim) && g.is).slice(0, govde.sirket ? 3 : ROLLER.enCok)
+      .map(g => ({ kim: g.kim, is: String(g.is), gun: Number(g.gun) || 1 })) };
+  } else {
+    if (!veri?.cikti) throw new Error('Ajan boş yanıt verdi. Tekrar dene.');
+    veri = { mesaj: String(veri.mesaj ?? 'Hazır.'), cikti: String(veri.cikti) };
+  }
+  durum(a, '');
+  return veri;
+}
+
+const kisalt = m => m.length > 140 ? m.slice(0, 137) + '…' : m;
+
+/* bir ajan takılırsa o adım yeniden denenir, önceki işler kaybolmaz */
+async function israrla(a, govde) {
+  for (;;) {
+    try { return await ajanaSor(a, govde); }
+    catch (h) {
+      if (h === IPTAL) throw h;
+      durum(a, 'bekliyor');
+      kaydet('Hata', h.message);
+      const c = await sor(h.message + ' Tekrar deneyeyim mi? (Onayla = tekrar dene)');
+      durum(a, '');
+      if (!c.evet) throw h;
+    }
+  }
+}
+
+/* sen söylersin → Yapımcı böler → ekip yapar → Yapımcı toplar */
+async function gercekSenaryo(oyun, istek) {
+  const { yapimci } = AJANLAR;
+  const gecmis = [];
+  const sor_ = (a, govde) => israrla(a, { oyun, istek, gecmis: gecmis.join('\n\n'), ...govde });
+  function kaydetCikti(baslik, metin) {
+    gecmis.push(`${baslik}:\n${metin}`);
+    ciktiEkle(baslik, metin);
+  }
+
+  for (;;) {
+    /* 1) plan */
+    let plan;
+    const sinir = Number($('sinir').value) || 5;
+    for (let deneme = 0; ; deneme++) {
+      adimlariKur(['İstek', 'Plan', 'Toplama', 'Son onay']);
+      adim(1);
+      plan = await sor_(yapimci, { adim: 'plan' });
+      if (!plan.gorevler.length) throw new Error('Görev planı çıkmadı. İsteği biraz daha açık yaz.');
+      const liste = plan.gorevler.map((g, i) => `${i + 1}. ${uye(g.kim).ad} (${g.gun} gün): ${g.is}`).join('\n');
+      kaydetCikti('Görev planı', liste);
+      await soyle(yapimci, 'Ekip', plan.mesaj);
+      const toplam = plan.gorevler.reduce((t, g) => t + g.gun, 0);
+      /* sınır ajanın sözüne bırakılmaz, kod kontrol eder */
+      if (toplam <= sinir || deneme === 3) break;
+      const c = await patronaSor(`Plan toplam ${toplam} gün, sınır ${sinir} gün. Böyle yapalım mı? "Düzelt" dersen küçültürüm.`);
+      if (c.evet) break;
+      gecmis.push('Patron notu: Kapsamı küçültün. ' + c.not);
+    }
+
+    /* 2) dağıt ve yaptır */
+    const gorevler = plan.gorevler;
+    adimlariKur(['İstek', 'Plan', ...gorevler.map(g => uye(g.kim).ad), 'Toplama', 'Son onay']);
+    for (const [i, g] of gorevler.entries()) {
+      const a = uye(g.kim);
+      adim(i + 2);
+      await ziyaret(yapimci, a, kisalt(g.is));
+      const sonuc = await sor_(a, { adim: 'gorev', kim: g.kim, gorev: g.is });
+      kaydetCikti(a.ad, sonuc.cikti);
+      await ziyaret(a, yapimci, sonuc.mesaj);
+    }
+
+    /* 3) topla */
+    adim(gorevler.length + 2);
+    const teslim = await sor_(yapimci, { adim: 'topla' });
+    kaydetCikti('📋 Teslim belgesi', teslim.cikti);
+    indirmeHazirla(oyun, istek, gecmis);
+    await soyle(yapimci, 'Ekip', teslim.mesaj);
+
+    adim(gorevler.length + 3);
+    const c = await patronaSor('Ekibin işini topladım. Onaylıyor musun?');
+    if (c.evet) break;
+    gecmis.push('Patron notu: ' + (c.not || 'Daha sade ve sağlam olsun.'));
+  }
+  adim($('adimlar').children.length);
+  await soyle(yapimci, 'Ekip', 'Onay geldi. Teslim belgesi hazır, indirebilirsin.');
+}
+
+let indirici = null;
+function indirmeHazirla(oyun, istek, gecmis) {
+  const metin = `${ofis().ad}\n${ofis().baglam} ${oyun}\nİstek: ${istek}\n\n${gecmis.join('\n\n')}`;
+  if (!indirici) return;
+  $('indir').onclick = () => indirici.save({ filename: 'ekip-teslimi.txt', data: metin }).catch(() => {});
+  $('indir').style.display = 'inline-block';
+}
+
+/* sunucu ve giriş varsa "kendi isteğim" seçeneği açılır */
+let gercekHazir = false;
+function kipGoster() {
+  const gercek = $('is').value === 'ozel';
+  $('istekKutu').style.display = gercek ? 'block' : 'none';
+  $('kaynakNotu').textContent = gercek
+    ? 'Gerçek yapay zeka ajanları. Her adım kullanım hakkından düşer. Ajanlar dosyalarını görmez, paylaşım veya satış yapmaz.'
+    : 'Demo: konuşmalar önceden yazılmış senaryodur, yapay zeka bağlı değildir.';
+}
+function isleriDoldur() {
+  $('is').replaceChildren();
+  if (gercekHazir) $('is').add(new Option('✨ Kendi isteğim (gerçek ajanlar)', 'ozel'));
+  if (ofisKimlik === 'oyun') ISLER.forEach((s, i) => $('is').add(new Option(s.ad, i)));
+  else $('is').add(new Option('Örnek gösterim', 'ornek'));
+  kipGoster();
+}
+/* seçilen ofisin adlarını, renklerini ve kutularını yerleştirir */
+function ofisKur() {
+  const o = ofis();
+  sifirla();
+  [['yapimci', o.lider], ...o.uyeler.map((u, i) => [YUVALAR[i], u[1]])].forEach(([yuva, ad]) => {
+    AJANLAR[yuva].ad = ad;
+    AJANLAR[yuva].etiketYazi.textContent = ad;
+  });
+  DEKOR.forEach((m, i) => m.material.color.setHex(o.dekor[i]));
+  TABLOLAR.forEach((m, i) => m.material.color.setHex(o.tablo[i]));
+  $('baglamBaslik').textContent = o.baglam;
+  $('istekBaslik').textContent = o.lider + ' için isteğin ne?';
+  $('oyun').placeholder = o.ornekBaglam;
+  $('istek').placeholder = o.ornekIstek;
+  $('istek').value = '';
+  $('sinir').value = o.gun;
+  try { $('oyun').value = localStorage.getItem(baglamAnahtari()) || ''; } catch {}
+  adimlariKur(ofisKimlik === 'oyun' ? ADIMLAR : ['İstek', ...o.uyeler.map(u => u[1]), 'Son onay']);
+  $('indir').style.display = 'none';
+  $('ciktilar').querySelectorAll('details').forEach(d => d.remove());
+  $('baslat').textContent = 'Başlat';
+  const sirket = ofisKimlik === 'sirket';
+  ofisGrubu.visible = !sirket;
+  sirketGrubu.visible = sirket;
+  ofisEtiket.hidden = sirket;
+  sirketEtiket.hidden = !sirket;
+  if (sirket) $('istekBaslik').textContent = 'Şirkete isteğin ne?';
+  $('hafizaSil').style.display = sirket ? 'inline-block' : 'none';
+  boyutla();
+  isleriDoldur();
+}
+$('is').onchange = kipGoster;
+$('ofis').onchange = () => {
+  ofisKimlik = $('ofis').value;
+  try { localStorage.setItem('ofis', ofisKimlik); } catch {}
+  ofisKur();
+};
+window.claude?.use('downloads').then(d => { indirici = d; });
+window.claude?.use('sample').then(s => {
+  if (!s) return kaydet('Sistem', 'Gerçek ajanlar için bu sayfayı claude.ai hesabınla giriş yaparak aç.');
+  claudeSor = s;
+  gercekHazir = true;
+  $('modelBilgi').textContent = 'Ajanlar senin Gemini anahtarınla çalışır.';
+  if ($('baslat').textContent === 'Başlat') isleriDoldur();
+});
+
+/* ---------- düğmeler ---------- */
+function sifirla() {
+  tur++;
+  durdu = false;
+  $('duraklat').textContent = 'Duraklat';
+  isler.forEach(is => is(0));   // bekleyen eski adımları kapat
+  balon?.el.remove();
+  balon = null;
+  $('onay').style.display = 'none';
+  $('kayit').textContent = '';
+  sirketAjanlari.forEach(a => { a.govde.position.copy(a.koltuk); a.govde.rotation.y = 0; durum(a, ''); });
+  for (const a of Object.values(AJANLAR)) {
+    a.govde.position.copy(a.koltuk);
+    a.govde.rotation.y = a.yon < 0 ? 0 : Math.PI;
+    durum(a, '');
+  }
+}
+$('baslat').onclick = () => {
+  const gercek = $('is').value === 'ozel';
+  const istek = $('istek').value.trim();
+  const oyun = $('oyun').value.trim();
+  if (gercek && !oyun) return $('oyun').focus();
+  if (gercek && !istek) return $('istek').focus();
+  sifirla();
+  adimlariKur(ADIMLAR);
+  const benim = tur;
+  $('ofis').disabled = gercek;   // gerçek iş yanlışlıkla ofis değiştirilerek kaybolmasın
+  $('indir').style.display = 'none';
+  if (gercek) try { localStorage.setItem(baglamAnahtari(), oyun); } catch {}
+  $('baslat').textContent = 'Baştan';
+  $('ciktilar').querySelectorAll('details').forEach(d => d.remove());
+  sonIs = [];
+  let ekranKilidi;   // iş sürerken telefon ekranı kapanmasın (desteklenmiyorsa sessizce geçilir)
+  if (gercek) navigator.wakeLock?.request('screen').then(k => ekranKilidi = k).catch(() => {});
+  (ofisKimlik === 'sirket' ? sirketSenaryo(oyun, istek, gercek ? israrla : ornekCevap) : gercek ? gercekSenaryo(oyun, istek) : $('is').value === 'ornek' ? ornekGosterim(ofis()) : senaryo(ISLER[$('is').value])).catch(h => {
+    if (h === IPTAL) return;
+    [...Object.values(AJANLAR), ...sirketAjanlari].forEach(a => durum(a, ''));
+    kaydet('Hata', h.message);
+  }).finally(() => {
+    ekranKilidi?.release().catch(() => {});
+    if (benim === tur) $('ofis').disabled = false;
+  });
+};
+$('kopyala').onclick = () => {
+  const metin = sonIs.map(([b, m]) => `${b}:\n${m}`).join('\n\n');
+  navigator.clipboard?.writeText(metin).then(() => $('kopyala').textContent = '✓ Kopyalandı',
+    () => $('kopyala').textContent = 'Kopyalanamadı, metni elle seç');
+};
+$('hafizaSil').onclick = () => {
+  try { localStorage.removeItem('sirket_hafiza'); } catch {}
+  $('hafizaSil').textContent = '✓ Hafıza temizlendi';
+};
+$('duraklat').onclick = () => {
+  durdu = !durdu;
+  $('duraklat').textContent = durdu ? 'Devam' : 'Duraklat';
+};
+$('hiz').onclick = () => {
+  hiz = hiz === 4 ? 1 : hiz * 2;
+  $('hiz').textContent = `Hız ${hiz}x`;
+};
+
+/* ---------- tüm şirket: toplantı, görev dağıtımı, ortak teslim ---------- */
+const DEPARTMANLAR = Object.keys(OFISLER).filter(k => k !== 'sirket' && k !== 'ders');
+const SIRKET = {};            // departman -> { mudur, uyeler: {kimlik: ajan} }
+const sirketAjanlari = [];
+kok = sirketGrubu;
+kutu(27, .4, 23, 0x35334a, 0, -.2, 0);
+kutu(27, 3, .3, 0x2f2c48, 0, 1.5, -11.6);
+kutu(.3, 3, 23, 0x35314f, -13.6, 1.5, 0);
+silindir(2.4, 2.4, .15, 0xa9785a, 0, .85, 0);
+silindir(.5, .8, .8, 0x6b5848, 0, .4, 0);
+[[-7.4, -7], [7.4, -7], [-7.4, 7], [7.4, 7]].forEach(([mx, mz], d) => {
+  const kimlik = DEPARTMANLAR[d], o = OFISLER[kimlik];
+  kutu(9.6, .05, 6.4, o.dekor[1], mx, .03, mz);
+  const yap = (ad, renk, i, mudur) => {
+    const x = mx + (i % 4 - 1.5) * 2.3, z = mz + (Math.floor(i / 4) - .5) * 2.9;
+    kutu(1.5, .1, .7, 0xd9b48f, x, .8, z + .55);
+    kutu(.1, .75, .6, 0x6b5848, x, .38, z + .55);
+    const a = { ad, renk, koltuk: new THREE.Vector3(x, 0, z), yon: 1, aci: 0 };
+    a.ekran = kutu(.6, .38, .05, 0x333652, x, 1.08, z + .72);
+    a.govde = insan(renk);
+    a.govde.position.copy(a.koltuk);
+    a.etiket = etiket(ad, sirketEtiket);
+    a.etiket.classList.add(mudur ? 'mudur' : 'eleman');
+    sirketAjanlari.push(a);
+    return a;
+  };
+  SIRKET[kimlik] = { mudur: yap(o.lider, o.tablo[0], 0, true), uyeler: {} };
+  o.uyeler.forEach(([uyeKimlik, ad], i) => SIRKET[kimlik].uyeler[uyeKimlik] = yap(ad, o.tablo[(i + 1) % 4], i + 1, false));
+});
+kok = ofisGrubu;
+const sirketPatron = etiket('Sen · son onay', sirketEtiket);
+sirketPatron.classList.add('mudur');
+
+async function eveDon(a) {
+  await yuru(a, [a.koltuk]);
+  a.govde.rotation.y = 0;
+}
+async function topla_masaya(mudurler) {
+  await Promise.all(mudurler.map((a, i) => {
+    const aci = i / mudurler.length * Math.PI * 2;
+    return yuru(a, [V(Math.sin(aci) * 3.1, Math.cos(aci) * 3.1)]).then(() => a.govde.rotation.y = aci + Math.PI);
+  }));
+}
+async function mudurZiyareti(mudur, a, metin) {
+  await yuru(mudur, [V(a.koltuk.x + .8, a.koltuk.z - .7)]);
+  await soyle(mudur, a.ad, metin);
+}
+async function sirketOnayi(a, soru) {
+  durum(a, 'bekliyor');
+  await soyle(a, 'Sen', soru);
+  const c = await sor(soru);
+  durum(a, '');
+  return c;
+}
+
+/* sorucu: gerçek işte ajanaSor, gösterimde hazır cevaplar */
+function hafizaOku() {
+  try { return JSON.parse(localStorage.getItem('sirket_hafiza')) || []; } catch { return []; }
+}
+async function sirketSenaryo(oyun, istek, sorucu) {
+  const gercek = sorucu === israrla;
+  const gecmis = gercek ? hafizaOku().map(h => `Şirketin geçmiş işi (${h.istek}):\n${h.ozet}`) : [];
+  let sonTeslim = '';
+  const sor_ = (a, govde) => sorucu(a, { oyun, istek, gecmis: gecmis.join('\n\n'), sirket: true, ...govde });
+  const kaydetCikti = (baslik, metin) => { gecmis.push(`${baslik}:\n${metin}`); ciktiEkle(baslik, metin); };
+  const tumMudurler = DEPARTMANLAR.map(k => SIRKET[k].mudur);
+
+  for (;;) {
+    /* 1) toplantı */
+    adimlariKur(['İstek', 'Toplantı', 'Görev dağıtımı', 'Toplama', 'Son onay']);
+    adim(1);
+    await topla_masaya(tumMudurler);
+    const t = await sor_(tumMudurler[0], { adim: 'toplanti', ofis: 'sirket' });
+    const secilen = [];
+    for (const d of t.departmanlar) if (Object.hasOwn(SIRKET, d.ofis) && !secilen.some(s => s.ofis === d.ofis)) secilen.push(d);
+    if (!secilen.length) throw new Error('Toplantıdan iş çıkmadı. İsteği biraz daha açık yaz.');
+    for (const d of secilen) {
+      await soyle(SIRKET[d.ofis].mudur, 'Toplantı', d.konusma);
+    }
+    kaydetCikti('Toplantı notu', secilen.map(d => `${OFISLER[d.ofis].lider}: ${d.hedef}`).join('\n'));
+    await Promise.all(tumMudurler.map(eveDon));
+
+    /* 2) her müdür kendi ekibine görev verir */
+    adim(2);
+    for (const d of secilen) {
+      const { mudur, uyeler } = SIRKET[d.ofis];
+      const plan = await sor_(mudur, { adim: 'plan', ofis: d.ofis, istek: `${istek}\n\nDepartmanının hedefi: ${d.hedef}` });
+      d.gorevler = plan.gorevler.filter(g => uyeler[g.kim]).slice(0, 3);
+      if (!d.gorevler.length) continue;
+      kaydetCikti(`${OFISLER[d.ofis].lider} · görev dağıtımı`, d.gorevler.map(g => `${uyeler[g.kim].ad} (${g.gun} gün): ${g.is}`).join('\n'));
+      for (const g of d.gorevler) {
+        await mudurZiyareti(mudur, uyeler[g.kim], kisalt(g.is));
+        durum(uyeler[g.kim], 'bekliyor');
+      }
+      await eveDon(mudur);
+    }
+    const isli = secilen.filter(d => d.gorevler.length);
+    const sayi = isli.reduce((n, d) => n + d.gorevler.length, 0);
+    if (!sayi) throw new Error('Müdürler görev çıkaramadı. İsteği biraz daha açık yaz.');
+    const gun = isli.reduce((n, d) => n + d.gorevler.reduce((m, g) => m + g.gun, 0), 0);
+    const sinir = Number($('sinir').value) || 15;
+    const onayIlk = await sirketOnayi(tumMudurler[0], `${isli.length} departmanda ${sayi} görev dağıtıldı (${gun} gün, sınır ${sinir}). Ekipler başlasın mı? Bu aşama ${sayi + 1} yapay zeka çağrısı daha yapar.`);
+    if (!onayIlk.evet) {
+      sirketAjanlari.forEach(a => durum(a, ''));
+      gecmis.push('Patron notu: ' + (onayIlk.not || 'Daha az departman ve daha az görev olsun.'));
+      continue;
+    }
+
+    /* 3) ekipler çalışır */
+    adimlariKur(['İstek', 'Toplantı', 'Görev dağıtımı', ...isli.map(d => OFISLER[d.ofis].lider), 'Toplama', 'Son onay']);
+    for (const [i, d] of isli.entries()) {
+      adim(i + 3);
+      const { mudur, uyeler } = SIRKET[d.ofis];
+      for (const g of d.gorevler) {
+        const a = uyeler[g.kim];
+        const sonuc = await sor_(a, { adim: 'gorev', ofis: d.ofis, kim: g.kim, gorev: g.is });
+        kaydetCikti(`${OFISLER[d.ofis].lider} · ${a.ad}`, sonuc.cikti);
+        await soyle(a, mudur.ad, sonuc.mesaj);
+      }
+    }
+
+    /* 4) ortak teslim */
+    adim(isli.length + 3);
+    await topla_masaya(tumMudurler);
+    const teslim = await sor_(tumMudurler[0], { adim: 'topla', ofis: 'sirket' });
+    kaydetCikti('📋 Teslim belgesi', teslim.cikti);
+    sonTeslim = teslim.cikti;
+    indirmeHazirla(oyun, istek, gecmis);
+    adim(isli.length + 4);
+    const c = await sirketOnayi(tumMudurler[0], 'Şirketin işini topladım. Onaylıyor musun?');
+    await Promise.all(tumMudurler.map(eveDon));
+    if (c.evet) break;
+    gecmis.push('Patron notu: ' + (c.not || 'Daha sade ve sağlam olsun.'));
+  }
+  adim($('adimlar').children.length);
+  if (gercek) try {
+    localStorage.setItem('sirket_hafiza', JSON.stringify([...hafizaOku(), { istek: istek.slice(0, 200), ozet: sonTeslim.slice(0, 700) }].slice(-5)));
+  } catch {}
+  await soyle(tumMudurler[0], 'Şirket', 'Onay geldi. Teslim belgesi hazır, indirebilirsin.');
+}
+
+/* yapay zekasız gösterim cevapları */
+async function ornekCevap(a, v) {
+  await calis(a, 1);
+  if (v.adim === 'toplanti') return { departmanlar: [
+    { ofis: 'oyun', hedef: 'oyuna küçük bir görev', konusma: 'Oyundaki görevi biz tasarlarız.' },
+    { ofis: 'sosyal', hedef: 'tanıtım videosu', konusma: 'Tanıtım videosu bizde.' },
+    { ofis: 'yazilim', hedef: 'tanıtım sayfası', konusma: 'Sayfayı yazılım yapar.' }] };
+  if (v.adim === 'plan') return { gorevler: OFISLER[v.ofis].uyeler.slice(0, 2).map(([kim, ad]) => ({ kim, gun: 1, is: `${ad}, senin kısmın sende.` })) };
+  return { mesaj: 'Hazır.', cikti: 'Örnek gösterim: gerçek çıktı için "Kendi isteğim" seçeneğini kullan.' };
+}
+
+ofisKur();
+sonIs.forEach(([b, m]) => ciktiEkle(b, m, true));   // son işin sonuçları
+
+/* ---------- çizim döngüsü ---------- */
+const nokta = new THREE.Vector3();
+function yerlestir(el, x, y, z) {
+  nokta.set(x, y, z).project(kamera);
+  const yari = el.offsetWidth / 2;
+  const sol = (nokta.x + 1) / 2 * sahne.clientWidth;
+  const ust = (1 - nokta.y) / 2 * sahne.clientHeight;
+  el.style.left = Math.max(yari + 4, Math.min(sahne.clientWidth - yari - 4, sol)) + 'px';
+  el.style.top = Math.max(el.offsetHeight + 4, ust) + 'px';
+}
+function boyutla() {
+  const w = sahne.clientWidth, h = sahne.clientHeight, oran = w / h;
+  const sirket = sirketGrubu.visible;
+  const yukseklik = sirket ? Math.max(22, 35 / oran) : Math.max(15.5, 26 / oran);   // ofisin tamamı hep görünsün
+  Object.assign(kamera, { left: -yukseklik * oran / 2, right: yukseklik * oran / 2, top: yukseklik / 2, bottom: -yukseklik / 2 });
+  kamera.updateProjectionMatrix();
+  cizici.setSize(w, h);
+}
+new ResizeObserver(boyutla).observe(sahne);
+boyutla();
+
+cizici.setAnimationLoop(simdi => {
+  const dt = Math.min((simdi - onceki) / 1000, .1);
+  onceki = simdi;
+  if (!durdu) [...isler].forEach(is => is(dt * hiz));
+  cizici.render(dunya, kamera);
+  for (const a of sirketGrubu.visible ? sirketAjanlari : Object.values(AJANLAR)) {
+    const p = a.govde.position;
+    yerlestir(a.etiket, p.x, 2, p.z);
+  }
+  if (sirketGrubu.visible) yerlestir(sirketPatron, 0, 2, 0);
+  else yerlestir(patronEtiket, 8.6, 2, 0);
+  if (balon) { const p = balon.a.govde.position; yerlestir(balon.el, p.x, 2.6, p.z); }
+});
+</script>
+</body>
+</html>
