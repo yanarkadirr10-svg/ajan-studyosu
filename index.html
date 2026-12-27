@@ -68,6 +68,14 @@
     #kayitKutu { flex: none; overflow: visible; padding-bottom: 180px; }
     #ciktilar { max-height: none; }
   }
+  #yapKutu { display: none; }
+  #fikir { width: 100%; resize: vertical; font: inherit; color: inherit; background: #262838; border: 1px solid #3a3d55; border-radius: 8px; padding: 8px; margin-bottom: 8px; }
+  #yapKutu .dugmeler { display: flex; gap: 8px; flex-wrap: wrap; }
+  #oyunEkrani { display: none; position: fixed; inset: 0; z-index: 20; flex-direction: column; background: #0b0c12; }
+  #oyunEkrani .cubuk { display: flex; gap: 8px; align-items: center; padding: 8px; flex-wrap: wrap; padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  #oyunCerceve { flex: 1; width: 100%; border: 0; background: #fff; }
+  #degisiklik { flex: 1; min-width: 0; }
+  #oyunDurum { font-size: 12px; color: #fbbf24; }
 </style>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -79,25 +87,32 @@
 <script>
 /* claude.ai'deki sayfa yerine: ajanlar telefondan doğrudan Gemini'ye sorar */
 (() => {
-  const MODEL = 'gemini-flash-latest';
+  const MODELLER = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];
   const oku = () => { try { return localStorage.getItem('gemini_anahtar') || ''; } catch { return ''; } };
-  const bekle = ms => new Promise(r => setTimeout(r, ms));
   async function json(istem) {
     const anahtar = oku();
     if (!anahtar) throw { code: 'anahtar_yok' };
-    for (let deneme = 0; ; deneme++) {
-      const y = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': anahtar },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: istem }] }],
-          generationConfig: { responseMimeType: 'application/json' } }),
-      });
-      if (y.status === 503 && deneme < 2) { await bekle(5000 * (deneme + 1)); continue; }
-      if (!y.ok) throw { code: y.status === 429 ? 'rate_limited' : [400, 401, 403].includes(y.status) ? 'anahtar_hatali' : 'gemini' };
-      const v = await y.json();
-      const metin = (v.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
-      return JSON.parse(metin);
+    const sure = istem.includes('OYNANABİLİR') ? 120000 : 60000;
+    let kod = 'gemini';
+    for (const model of MODELLER) {   // biri yavaş veya doluysa sıradakine geçer
+      let y;
+      try {
+        y = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          signal: AbortSignal.timeout(sure),
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': anahtar },
+          body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: istem }] }],
+            generationConfig: { responseMimeType: 'application/json' } }),
+        });
+        if (y.ok) {
+          const v = await y.json();
+          return JSON.parse((v.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''));
+        }
+      } catch { kod = 'gemini'; continue; }
+      if ([400, 401, 403].includes(y.status)) throw { code: 'anahtar_hatali' };
+      kod = y.status === 429 ? 'rate_limited' : 'gemini';
     }
+    throw { code: kod };
   }
   /* dosya: iPhone'da paylaşım menüsü, yoksa normal indirme */
   async function save({ filename, data }) {
@@ -146,6 +161,11 @@
     <button id="anahtarKaydet">Kaydet</button>
     <p class="kucuk" id="anahtarBilgi"></p>
   </section>
+  <section id="yapKutu">
+    <h2>Oyun yap ve oyna</h2>
+    <textarea id="fikir" rows="3" maxlength="2000" placeholder="Oyun fikrin. Örnek: Yurtta nöbetçiye yakalanmadan bisküvi topladığım bir oyun."></textarea>
+    <div class="dugmeler"><button id="oyunYapDugme" class="ana">🎮 Oyunu yap</button><button id="oyunAc" hidden>▶ Son oyunu oyna</button></div>
+  </section>
   <section id="istekKutu">
     <h2 id="baglamBaslik">Hangi oyun?</h2>
     <textarea id="oyun" rows="2" maxlength="2000" placeholder="Oyunun adı, türü, motoru. Örnek: Uzayda madencilik oyunu, 2D, Godot."></textarea>
@@ -182,6 +202,12 @@
     <p class="kucuk" id="kaynakNotu"></p>
   </section>
 </aside>
+
+<div id="oyunEkrani">
+  <div class="cubuk"><button id="oyunKapat">✕ Kapat</button><button id="oyunYeniden">↻ Baştan</button><button id="oyunDuzelt" hidden>🔧 Düzelttir</button><span id="oyunDurum"></span></div>
+  <iframe id="oyunCerceve" sandbox="allow-scripts" title="Yapılan oyun"></iframe>
+  <div class="cubuk"><input id="degisiklik" maxlength="1000" placeholder="Ne değişsin? Örnek: daha hızlı olsun"><button id="oyunDegistir">Değiştir</button></div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -622,6 +648,11 @@ function istemHazirla(v) {
     rol = uyeler[v.kim] + " Sana verilen görevi yap. 'cikti' asıl işindir: kısa ve uygulanabilir, en çok 30 satır.";
     soru += `\n\nSenin görevin:\n${v.gorev.slice(0, 1000)}`;
     bicim = '{"mesaj": "...", "cikti": "..."}';
+  } else if (v.adim === 'oyun') {
+    rol = "Sen Programcısın. Verilen fikirden OYNANABİLİR küçük bir 2D oyun yaz. 'cikti' yalnızca tek ve eksiksiz bir HTML belgesi olsun (<!doctype html> ile başlar): tüm CSS ve JavaScript içinde, hiçbir dış dosya, kütüphane, görsel veya internet bağlantısı yok; çizimleri canvas veya emoji ile yap; localStorage, alert ve prompt kullanma. Hem klavye hem telefonda dokunmatik ile oynansın, ekrana sığsın, nasıl oynanacağı ekranda yazsın, skor veya kazanma ve kaybetme ile yeniden başlatma olsun. Kod 500 satırı geçmesin. Başka oyunların karakterlerini ve adlarını kullanma, özgün olsun. Mevcut kod verildiyse onu koruyup yalnızca istenen değişikliği veya hata düzeltmesini yap ve belgenin tamamını yeniden ver.";
+    if (v.kod) soru += `\n\nMevcut kod:\n${v.kod.slice(0, 150000)}`;
+    if (v.gorev) soru += `\n\nİstenen değişiklik veya hata:\n${v.gorev.slice(0, 2000)}`;
+    bicim = '{"mesaj": "...", "cikti": "<!doctype html>..."}';
   } else {
     rol = `Sen ${lider} rolündesin. Ekibin işlerini tek bir teslim belgesinde topla: özet, yapılacaklar sırası, çelişkiler ve açık sorular. Ekibin yapmadığı bir şeyi yapılmış gibi yazma. 'cikti' belgedir.`;
     bicim = '{"mesaj": "...", "cikti": "..."}';
@@ -632,6 +663,7 @@ function istemHazirla(v) {
 
 const HATALAR = {
   anahtar_yok: 'Önce Gemini anahtarını yazıp Kaydet’e bas.',
+  gemini: 'Gemini şu an yanıt vermiyor. Biraz sonra tekrar dene.',
   anahtar_hatali: 'Gemini anahtarı kabul edilmedi. Anahtarı kontrol et.',
   not_granted: 'Claude kullanımına izin verilmedi. Sayfayı yenileyip izin ver.',
   sampling_disabled: 'Bu hesapta sayfadan Claude kullanılamıyor.',
@@ -789,6 +821,7 @@ function ofisKur() {
   $('indir').style.display = 'none';
   $('ciktilar').querySelectorAll('details').forEach(d => d.remove());
   $('baslat').textContent = 'Başlat';
+  $('yapKutu').style.display = ofisKimlik === 'oyun' ? 'block' : 'none';
   const sirket = ofisKimlik === 'sirket';
   ofisGrubu.visible = !sirket;
   sirketGrubu.visible = sirket;
@@ -1026,6 +1059,89 @@ async function ornekCevap(a, v) {
   if (v.adim === 'plan') return { gorevler: OFISLER[v.ofis].uyeler.slice(0, 2).map(([kim, ad]) => ({ kim, gun: 1, is: `${ad}, senin kısmın sende.` })) };
   return { mesaj: 'Hazır.', cikti: 'Örnek gösterim: gerçek çıktı için "Kendi isteğim" seçeneğini kullan.' };
 }
+
+/* ---------- oyunu yap ve oyna ---------- */
+let oyunKodu = '', oyunFikri = '', oyunHatasi = '';
+try { oyunKodu = localStorage.getItem('oyun_kodu') || ''; oyunFikri = localStorage.getItem('oyun_fikri') || ''; } catch {}
+
+/* üretilen kod ayrı ve kapalı bir çerçevede çalışır: internete çıkamaz, sayfadaki anahtarı ve kayıtları göremez */
+function oyunuCalistir() {
+  oyunHatasi = '';
+  const koruma = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:">`
+    + `<scr` + `ipt>addEventListener('error', e => parent.postMessage({ oyunHatasi: String(e.message) + ' (satır ' + e.lineno + ')' }, '*'));</scr` + `ipt>`;
+  const cerceve = $('oyunCerceve');
+  cerceve.srcdoc = '<!doctype html>' + koruma + oyunKodu.replace(/^\s*<!doctype html>/i, '');
+  $('oyunEkrani').style.display = 'flex';
+  $('oyunDurum').textContent = '';
+  cerceve.onload = () => cerceve.focus();
+}
+addEventListener('message', e => {
+  if (e.source !== $('oyunCerceve').contentWindow || typeof e.data?.oyunHatasi !== 'string') return;
+  oyunHatasi = e.data.oyunHatasi.slice(0, 300);
+  $('oyunDurum').textContent = 'Oyunda hata var. "Düzelttir"e basabilirsin.';
+  $('oyunDuzelt').hidden = false;
+});
+
+const temizKod = m => m.replace(/^\s*```(?:html)?\s*/i, '').replace(/\s*```\s*$/, '');
+
+/* degisiklik boşsa sıfırdan yapar, doluysa eldeki oyunu değiştirir */
+async function oyunYap(degisiklik) {
+  const tasarimci = uye('tasarim'), programci = uye('kod'), yapimci = AJANLAR.yapimci;
+  sifirla();
+  const benim = tur;
+  $('oyunEkrani').style.display = 'none';
+  $('oyunCerceve').srcdoc = '';
+  $('oyunDuzelt').hidden = true;
+  $('ofis').disabled = $('oyunYapDugme').disabled = true;
+  adimlariKur(['Fikir', 'Tasarım', 'Kod', 'Hazır']);
+  const sor_ = (a, govde) => israrla(a, { oyun: oyunFikri.slice(0, 2000), istek: degisiklik || 'Bu fikri oynanabilir bir oyuna dönüştür.', gecmis: '', ...govde });
+  try {
+    let tasarim = '';
+    if (!degisiklik) {
+      adim(1);
+      await ziyaret(yapimci, tasarimci, 'Bu fikri küçük, oynanabilir bir oyuna indir.');
+      const t = await sor_(tasarimci, { adim: 'gorev', kim: 'tasarim', gorev: 'Bu fikri tek ekranlık küçük bir 2D oyun olarak tasarla: amaç, kontroller, kurallar, kazanma ve kaybetme. En çok 12 satır.' });
+      tasarim = t.cikti;
+    }
+    adim(2);
+    await ziyaret(degisiklik ? yapimci : tasarimci, programci, degisiklik ? kisalt(degisiklik) : 'Tasarım hazır, oyunu yaz.');
+    const sonuc = await sor_(programci, { adim: 'oyun', gecmis: tasarim, kod: degisiklik ? oyunKodu : '', gorev: degisiklik || '' });
+    const kod = temizKod(sonuc.cikti);
+    if (!/<script|<canvas|<button/i.test(kod)) throw new Error('Programcı çalışan bir oyun veremedi. Tekrar dene.');
+    oyunKodu = kod;
+    try { localStorage.setItem('oyun_kodu', kod); } catch {}
+    adim(4);
+    $('oyunAc').hidden = false;
+    oyunuCalistir();
+  } catch (h) {
+    if (h !== IPTAL) kaydet('Hata', h.message);
+  } finally {
+    if (benim === tur) $('ofis').disabled = $('oyunYapDugme').disabled = false;
+    else $('oyunYapDugme').disabled = false;
+    Object.values(AJANLAR).forEach(a => durum(a, ''));
+  }
+}
+
+$('oyunYapDugme').onclick = () => {
+  const fikir = $('fikir').value.trim();
+  if (!fikir) return $('fikir').focus();
+  if (!gercekHazir) return kaydet('Sistem', 'Gerçek ajanlar henüz hazır değil.');
+  oyunFikri = fikir;
+  try { localStorage.setItem('oyun_fikri', fikir); } catch {}
+  oyunYap('');
+};
+$('oyunDegistir').onclick = () => {
+  const d = $('degisiklik').value.trim();
+  if (!d) return $('degisiklik').focus();
+  $('degisiklik').value = '';
+  oyunYap(d);
+};
+$('oyunDuzelt').onclick = () => oyunYap('Şu hatayı düzelt: ' + oyunHatasi);
+$('oyunAc').onclick = oyunuCalistir;
+$('oyunYeniden').onclick = oyunuCalistir;
+$('oyunKapat').onclick = () => { $('oyunEkrani').style.display = 'none'; $('oyunCerceve').srcdoc = ''; };
+$('fikir').value = oyunFikri;
+$('oyunAc').hidden = !oyunKodu;
 
 ofisKur();
 sonIs.forEach(([b, m]) => ciktiEkle(b, m, true));   // son işin sonuçları
